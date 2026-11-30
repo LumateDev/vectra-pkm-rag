@@ -13,6 +13,18 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
     /// <summary>Markdown-заметки в личных проектах.</summary>
     public DbSet<Note> Notes => Set<Note>();
 
+    /// <summary>Рабочие пространства пользователей.</summary>
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+
+    /// <summary>Участники рабочих пространств.</summary>
+    public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
+
+    /// <summary>Корневые и вложенные документы.</summary>
+    public DbSet<Document> Documents => Set<Document>();
+
+    /// <summary>Пользователи с явно предоставленным доступом к документам.</summary>
+    public DbSet<DocumentMember> DocumentMembers => Set<DocumentMember>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -22,5 +34,9 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
 
         builder.ApplyConfiguration(new ProjectConfiguration());
         builder.ApplyConfiguration(new NoteConfiguration());
+        builder.ApplyConfiguration(new WorkspaceConfiguration());
+        builder.ApplyConfiguration(new WorkspaceMemberConfiguration());
+        builder.ApplyConfiguration(new DocumentConfiguration());
+        builder.ApplyConfiguration(new DocumentMemberConfiguration());
     }
 }
