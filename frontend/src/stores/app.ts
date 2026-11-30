@@ -5,31 +5,15 @@ import { computed, ref } from 'vue';
 import { version as clientVersion } from '../../package.json';
 import { getSystem } from '../api/generated/endpoints/system/system';
 
-const themeModes = ['system', 'light', 'dark'] as const;
-const themeSchemes = ['neutral-indigo', 'graphite-mint', 'steel-amber', 'pacific-ocean'] as const;
-const fontSizes = ['small', 'medium', 'large'] as const;
-
-export type ThemeMode = (typeof themeModes)[number];
-export type ThemeScheme = (typeof themeSchemes)[number];
-export type AppFontSize = (typeof fontSizes)[number];
-
-function usePreference<T extends string>(key: string, fallback: T, choices: readonly T[]) {
-  return useStorage<T>(key, fallback, undefined, {
-    serializer: {
-      read: (stored) => choices.find((choice) => choice === stored) ?? fallback,
-      write: (value) => value,
-    },
-    onError: () => {
-      // Настройки продолжают работать в памяти, если хранилище недоступно.
-    },
-  });
-}
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type ThemeScheme = 'neutral-indigo' | 'graphite-mint' | 'steel-amber' | 'pacific-ocean';
+export type AppFontSize = 'small' | 'medium' | 'large';
 
 export const useAppStore = defineStore('app', () => {
   const system = getSystem();
-  const themeMode = usePreference('vectra.theme', 'system', themeModes);
-  const themeScheme = usePreference('vectra.theme-scheme', 'neutral-indigo', themeSchemes);
-  const appFontSize = usePreference('vectra.font-size', 'medium', fontSizes);
+  const themeMode = useStorage<ThemeMode>('vectra.theme', 'system');
+  const themeScheme = useStorage<ThemeScheme>('vectra.theme-scheme', 'neutral-indigo');
+  const appFontSize = useStorage<AppFontSize>('vectra.font-size', 'medium');
   const prefersDark = usePreferredDark();
   const isDark = computed(() =>
     themeMode.value === 'system' ? prefersDark.value : themeMode.value === 'dark',
