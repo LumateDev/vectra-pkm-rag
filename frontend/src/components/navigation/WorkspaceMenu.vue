@@ -24,7 +24,7 @@
           <span class="avatar space-avatar" aria-hidden="true">{{ initials }}</span>
           <div class="space-description">
             <strong>{{ name }}</strong>
-            <span>{{ isOwner ? 'Владелец' : 'Гость' }}</span>
+            <span>{{ roleLabel }}</span>
           </div>
         </div>
         <q-separator class="account-divider" />
@@ -53,8 +53,8 @@
             v-for="space in spaces"
             :key="space.id"
             v-close-popup
-            :active="space.id === activeSpace.id"
-            :aria-current="space.id === activeSpace.id ? 'true' : undefined"
+            :active="space.id === activeSpace?.id"
+            :aria-current="space.id === activeSpace?.id ? 'true' : undefined"
             clickable
             @click="openSpace(space.id)"
           >
@@ -67,7 +67,7 @@
             <q-item-section v-if="space.role === 'guest'" side>
               <span class="guest-badge">Гость</span>
             </q-item-section>
-            <q-item-section v-if="space.id === activeSpace.id" side>
+            <q-item-section v-if="space.id === activeSpace?.id" side>
               <q-icon name="check" size="1rem" aria-label="Выбрано" />
             </q-item-section>
           </q-item>
@@ -106,7 +106,7 @@
           <dl class="profile-fields">
             <div>
               <dt>Ваша роль</dt>
-              <dd>{{ isOwner ? 'Владелец' : 'Гость' }}</dd>
+              <dd>{{ roleLabel }}</dd>
             </div>
           </dl>
           <q-btn
@@ -227,7 +227,12 @@ const { spaces, activeSpace, selectSpace, createSpace } = useWorkspace();
 const router = useRouter();
 const menuOpen = ref(false);
 const managementOpen = ref(false);
-const isOwner = computed(() => activeSpace.value.role !== 'guest');
+const isOwner = computed(() => activeSpace.value?.role === 'owner');
+const roleLabel = computed(
+  () =>
+    ({ owner: 'Владелец', member: 'Участник', guest: 'Гость' })[activeSpace.value?.role ?? ''] ??
+    '',
+);
 const createOpen = ref(false);
 const spaceName = ref('');
 const settingsOpen = ref(false);
@@ -247,7 +252,7 @@ const fontSizes = [
   { label: 'Стандартный', value: 'medium' },
   { label: 'Крупный', value: 'large' },
 ];
-const name = computed(() => activeSpace.value.name);
+const name = computed(() => activeSpace.value?.name ?? 'Выберите пространство');
 const initials = computed(() =>
   name.value
     .trim()
@@ -275,7 +280,11 @@ async function createWorkspace() {
   const name = spaceName.value.trim();
   if (!name) return;
   createOpen.value = false;
-  await openSpace(createSpace(name));
+  try {
+    await openSpace(await createSpace(name));
+  } catch (error) {
+    notifyError(getApiErrorMessage(error));
+  }
 }
 </script>
 

@@ -1,182 +1,129 @@
-import { useSessionStorage, useStorage } from '@vueuse/core';
+import { useSessionStorage } from '@vueuse/core';
 import {
   computed,
   inject,
   onScopeDispose,
   provide,
   reactive,
-  shallowReactive,
+  ref,
+  watch,
   type InjectionKey,
 } from 'vue';
 import { getApiErrorMessage } from '../api/axios-instance';
-import { getNotes } from '../api/generated/endpoints/notes/notes';
-import { getProjects } from '../api/generated/endpoints/projects/projects';
-import type { NoteListItemResponse, ProjectResponse } from '../api/generated/models';
+import { getDocuments } from '../api/generated/endpoints/documents/documents';
+import { getWorkspaces } from '../api/generated/endpoints/workspaces/workspaces';
+import type { DocumentSummary, WorkspaceResponse } from '../api/generated/models';
 import { useAuthStore } from '../stores/auth';
-
-interface WorkspaceList<T> {
-  items: T[];
-  status: 'idle' | 'loading' | 'ready' | 'error';
-  error: string;
-}
-
-export interface WorkspaceSummary {
-  id: string;
-  name: string;
-  role?: 'owner' | 'guest';
-}
-
-function workspaceList<T>(): WorkspaceList<T> {
-  return { items: [], status: 'idle', error: '' };
-}
 
 const workspaceKey: InjectionKey<ReturnType<typeof provideWorkspace>> = Symbol('workspace');
 
 export function provideWorkspace() {
-  const documentHeader = reactive({ title: '', status: '' });
   const auth = useAuthStore();
-  const storageKey = `vectra-workspaces:${auth.currentUser?.id}`;
-  const localSpaces = useStorage<{ id: string; name: string; projectIds: string[] }[]>(
-    storageKey,
-    [],
+  const api = getWorkspaces();
+  const documentsApi = getDocuments();
+  const documentHeader = reactive({ title: '', status: '', visibility: 'Private' });
+  const spaces = ref<WorkspaceResponse[]>([]);
+  const activeSpaceId = useSessionStorage(`vectra-active-workspace:${auth.currentUser?.id}`, '');
+  const activeSpace = computed(() =>
+    spaces.value.find((space) => space.id === activeSpaceId.value),
   );
-  const personalSpace: WorkspaceSummary = {
-    id: 'personal',
-    name: 'Личное пространство',
-    role: 'owner',
-  };
-  const spaces = computed<WorkspaceSummary[]>(() => [personalSpace, ...localSpaces.value]);
-  const activeSpaceId = useSessionStorage(`${storageKey}:active`, personalSpace.id);
-  const activeSpace = computed(
-    () => spaces.value.find((space) => space.id === activeSpaceId.value) ?? personalSpace,
-  );
-  const projects = reactive(workspaceList<ProjectResponse>());
-  const activeProjects = computed(() =>
-    projects.items.filter((project) => spaceForProject(project.id) === activeSpace.value.id),
-  );
-  const notesByProject = shallowReactive(new Map<string, WorkspaceList<NoteListItemResponse>>());
-  const requests = new Map<object, AbortController>();
-  const projectsApi = getProjects();
-  const notesApi = getNotes();
-  let disposed = false;
+  const documents = reactive({ items: [] as DocumentSummary[], loading: false, error: '' });
+  const spacesLoading = ref(false);
+  const spacesError = ref('');
+  let documentRequest: AbortController | undefined;
+  let spacesRequest: AbortController | undefined;
 
-  function spaceForProject(projectId: string) {
-    return (
-      localSpaces.value.find((space) => space.projectIds.includes(projectId))?.id ??
-      personalSpace.id
-    );
+  onScopeDispose(() => {
+    documentRequest?.abort();
+    spacesRequest?.abort();
+  });
+
+  async function loadDocuments() {
+    documentRequest?.abort();
+    const id = activeSpace.value?.id;
+    documents.items = [];
+    documents.error = '';
+    documents.loading = false;
+    if (!id) return;
+
+    const request = new AbortController();
+    documentRequest = request;
+    documents.loading = true;
+    try {
+      const response = await documentsApi.listDocuments(id, { signal: request.signal });
+      if (request.signal.aborted) return;
+      if (response.error || !response.data)
+        throw new Error(response.error || 'Не удалось загрузить документы.');
+      documents.items = response.data;
+    } catch (error) {
+      if (!request.signal.aborted) documents.error = getApiErrorMessage(error);
+    } finally {
+      if (!request.signal.aborted) documents.loading = false;
+    }
   }
 
-  function createSpace(name: string) {
-    const id = crypto.randomUUID();
-    localSpaces.value.push({ id, name, projectIds: [] });
-    return id;
+  async function loadSpaces() {
+    spacesRequest?.abort();
+    const request = new AbortController();
+    spacesRequest = request;
+    spacesLoading.value = true;
+    spacesError.value = '';
+    try {
+      const response = await api.listWorkspaces({ signal: request.signal });
+      if (request.signal.aborted) return;
+      if (response.error || !response.data)
+        throw new Error(response.error || 'Не удалось загрузить пространства.');
+      spaces.value = response.data;
+      if (!activeSpace.value) activeSpaceId.value = spaces.value[0]?.id ?? '';
+    } catch (error) {
+      if (!request.signal.aborted) spacesError.value = getApiErrorMessage(error);
+    } finally {
+      if (!request.signal.aborted) spacesLoading.value = false;
+    }
+  }
+
+  async function createSpace(name: string) {
+    const response = await api.createWorkspace({ name });
+    if (response.error || !response.data)
+      throw new Error(response.error || 'Не удалось создать пространство.');
+    spaces.value.unshift(response.data);
+    activeSpaceId.value = response.data.id;
+    return response.data.id;
   }
 
   function selectSpace(id: string) {
     activeSpaceId.value = id;
   }
 
-  function assignProject(projectId: string, spaceId: string) {
-    if (disposed) return;
-    localSpaces.value.find((space) => space.id === spaceId)?.projectIds.push(projectId);
-  }
-
-  onScopeDispose(() => {
-    disposed = true;
-    requests.forEach((request) => request.abort());
-    requests.clear();
-  });
-
-  async function load<T>(
-    list: WorkspaceList<T>,
-    requestItems: (signal: AbortSignal) => Promise<{ data?: T[] | null; error?: string | null }>,
-    fallback: string,
-  ) {
-    if (disposed || requests.has(list)) return;
-    const request = new AbortController();
-    requests.set(list, request);
-    if (list.status !== 'ready') list.status = 'loading';
-    list.error = '';
-
-    try {
-      const response = await requestItems(request.signal);
-      if (request.signal.aborted) return;
-      if (response.error || !response.data) throw new Error(response.error || fallback);
-      list.items = response.data;
-      list.status = 'ready';
-    } catch (cause) {
-      if (!request.signal.aborted) {
-        list.error = getApiErrorMessage(cause);
-        list.status = 'error';
-      }
-    } finally {
-      if (requests.get(list) === request) requests.delete(list);
+  function saveDocument(document: DocumentSummary) {
+    if (document.workspaceId !== activeSpace.value?.id) return;
+    // Запрос списка мог начаться до сохранения и вернуть устаревшие данные.
+    if (documents.loading) {
+      void loadDocuments();
+      return;
     }
+    const position = documents.items.findIndex((item) => item.id === document.id);
+    if (position === -1) documents.items.push(document);
+    else documents.items.splice(position, 1, document);
   }
 
-  function loadProjects() {
-    return load(
-      projects,
-      (signal) => projectsApi.listProjects({ signal }),
-      'Не удалось загрузить список проектов.',
-    );
-  }
-
-  function loadNotes(projectId: string) {
-    if (disposed) return;
-    let list = notesByProject.get(projectId);
-    if (!list) {
-      list = reactive(workspaceList<NoteListItemResponse>());
-      notesByProject.set(projectId, list);
-    }
-    return load(
-      list,
-      (signal) => notesApi.listNotes(projectId, { signal }),
-      'Не удалось загрузить заметки.',
-    );
-  }
-
-  function restartPending(list: WorkspaceList<unknown>, reload: () => Promise<void> | undefined) {
-    const request = requests.get(list);
-    if (!request) return;
-    // Ответ списка, запрошенного до сохранения, может содержать устаревшие данные.
-    request.abort();
-    requests.delete(list);
-    void reload();
-  }
-
-  function saveProject(project: ProjectResponse) {
-    if (disposed) return;
-    const position = projects.items.findIndex((item) => item.id === project.id);
-    if (position === -1) projects.items.unshift(project);
-    else projects.items.splice(position, 1, project);
-    restartPending(projects, loadProjects);
-  }
-
-  function saveNote(projectId: string, note: NoteListItemResponse) {
-    if (disposed) return;
-    const list = notesByProject.get(projectId);
-    if (!list) return;
-    list.items = [note, ...list.items.filter((item) => item.id !== note.id)];
-    restartPending(list, () => loadNotes(projectId));
-  }
+  watch(
+    () => activeSpace.value?.id,
+    () => void loadDocuments(),
+  );
 
   const workspace = {
     documentHeader,
     spaces,
     activeSpace,
-    activeProjects,
-    spaceForProject,
+    documents,
+    spacesLoading,
+    spacesError,
+    loadSpaces,
+    loadDocuments,
     createSpace,
     selectSpace,
-    assignProject,
-    projects,
-    notesByProject,
-    loadProjects,
-    loadNotes,
-    saveProject,
-    saveNote,
+    saveDocument,
   };
   provide(workspaceKey, workspace);
   return workspace;

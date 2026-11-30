@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using Serilog;
+using System.Text.Json.Serialization;
 using VectraPKM.Api.Controllers;
 using VectraPKM.Api.Logging;
 using VectraPKM.Auth.Api;
-using VectraPKM.Projects.Api;
+using VectraPKM.Workspaces.Api;
 using VectraPKM.Shared.Api.Contracts;
 
 Log.Logger = LoggingExtensions.CreateBootstrapLogger("VectraPKM.Api");
@@ -14,8 +15,9 @@ try
     var builder = WebApplication.CreateBuilder(args);
     builder.AddVectraLogging("VectraPKM.Api");
     builder.Services.AddAuthModule(builder.Configuration);
-    builder.Services.AddProjectsModule(builder.Configuration);
-    builder.Services.AddControllers();
+    builder.Services.AddWorkspacesModule(builder.Configuration);
+    builder.Services.AddControllers().AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.Configure<ApiBehaviorOptions>(options =>
     {
         options.SuppressMapClientErrors = true;
@@ -37,7 +39,7 @@ try
         options.SupportNonNullableReferenceTypes();
         options.NonNullableReferenceTypesAsRequired();
         options.IncludeXmlComments(typeof(AuthModule).Assembly);
-        options.IncludeXmlComments(typeof(ProjectsModule).Assembly);
+        options.IncludeXmlComments(typeof(WorkspacesModule).Assembly);
         options.IncludeXmlComments(typeof(SystemController).Assembly);
 
         options.SwaggerDoc("v1", new OpenApiInfo

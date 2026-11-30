@@ -1,0 +1,210 @@
+<template>
+  <section class="document-page" aria-labelledby="document-title">
+    <p v-if="loading" role="status">Загружаем документ…</p>
+    <template v-else-if="loadError">
+      <p role="alert" class="error">{{ loadError }}</p>
+      <q-btn flat no-caps label="Повторить" @click="loadDocument" />
+    </template>
+    <template v-else-if="current">
+      <header class="document-heading">
+        <h1 id="document-title">{{ current.details.title }}</h1>
+        <q-btn
+          v-if="canEdit && !editing"
+          flat
+          no-caps
+          icon="edit"
+          label="Редактировать"
+          @click="editing = true"
+        />
+      </header>
+      <q-form v-if="editing" class="document-form" @submit="save">
+        <q-input v-model="title" outlined label="Заголовок" :readonly="saving" />
+        <q-input
+          v-model="markdown"
+          outlined
+          type="textarea"
+          rows="14"
+          label="Текст документа"
+          :readonly="saving"
+        />
+        <p v-if="saveError" class="error" role="alert">{{ saveError }}</p>
+        <q-btn
+          type="submit"
+          color="primary"
+          no-caps
+          label="Сохранить"
+          :loading="saving"
+          :disable="!title.trim()"
+        />
+      </q-form>
+      <p v-else class="document-text">{{ current.markdown || 'Документ пока пуст.' }}</p>
+      <section v-if="children.length" class="child-documents" aria-label="Вложенные документы">
+        <h2>Вложенные документы</h2>
+        <router-link
+          v-for="child in children"
+          :key="child.id"
+          :to="{ name: 'document', params: { id: child.id } }"
+          >{{ child.title }}</router-link
+        >
+      </section>
+    </template>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
+import { useMeta } from 'quasar';
+import { getDocuments } from '../api/generated/endpoints/documents/documents';
+import { DocumentAccessLevel, type DocumentResponse } from '../api/generated/models';
+import { getApiErrorMessage } from '../api/axios-instance';
+import { useWorkspace } from '../composables/useWorkspace';
+import { useNotify } from '../composables/useNotify';
+
+const props = defineProps<{ id: string }>();
+const api = getDocuments();
+const workspace = useWorkspace();
+const { notifySuccess } = useNotify();
+const current = ref<DocumentResponse>();
+const loading = ref(false);
+const saving = ref(false);
+const editing = ref(false);
+const title = ref('');
+const markdown = ref('');
+const loadError = ref('');
+const saveError = ref('');
+const canEdit = computed(
+  () =>
+    current.value?.details.accessLevel === DocumentAccessLevel.CanEdit ||
+    current.value?.details.accessLevel === DocumentAccessLevel.FullAccess,
+);
+const children = computed(() =>
+  workspace.documents.items.filter((item) => item.parentDocumentId === props.id),
+);
+let request: AbortController | undefined;
+useMeta(() => ({ title: `${current.value?.details.title ?? 'Документ'} · VectraPKM` }));
+
+watchEffect(() => {
+  workspace.documentHeader.visibility = current.value?.details.visibility ?? 'Private';
+  workspace.documentHeader.title = current.value?.details.title ?? 'Документ';
+  workspace.documentHeader.status = loading.value
+    ? 'Загрузка…'
+    : loadError.value
+      ? 'Недоступен'
+      : saving.value
+        ? 'Сохранение…'
+        : saveError.value
+          ? 'Не сохранено'
+          : editing.value
+            ? 'Редактирование'
+            : 'Сохранено';
+});
+onBeforeUnmount(() => {
+  request?.abort();
+  workspace.documentHeader.title = '';
+  workspace.documentHeader.status = '';
+});
+
+async function loadDocument() {
+  request?.abort();
+  const pending = new AbortController();
+  request = pending;
+  current.value = undefined;
+  loading.value = true;
+  loadError.value = '';
+  saveError.value = '';
+  editing.value = false;
+  saving.value = false;
+  try {
+    const response = await api.getDocument(props.id, { signal: pending.signal });
+    if (pending.signal.aborted) return;
+    if (response.error || !response.data)
+      throw new Error(response.error || 'Не удалось открыть документ.');
+    current.value = response.data;
+    title.value = response.data.details.title;
+    markdown.value = response.data.markdown;
+    workspace.selectSpace(response.data.details.workspaceId);
+    workspace.saveDocument(response.data.details);
+  } catch (error) {
+    if (!pending.signal.aborted) loadError.value = getApiErrorMessage(error);
+  } finally {
+    if (!pending.signal.aborted) loading.value = false;
+  }
+}
+watch(
+  () => props.id,
+  () => void loadDocument(),
+  { immediate: true },
+);
+
+async function save() {
+  if (saving.value || !title.value.trim() || !canEdit.value) return;
+  const signal = request?.signal;
+  if (!signal || signal.aborted) return;
+  saving.value = true;
+  saveError.value = '';
+  try {
+    const response = await api.updateDocument(
+      props.id,
+      { title: title.value.trim(), markdown: markdown.value },
+      { signal },
+    );
+    if (signal?.aborted) return;
+    if (response.error || !response.data)
+      throw new Error(response.error || 'Не удалось сохранить документ.');
+    current.value = response.data;
+    title.value = response.data.details.title;
+    markdown.value = response.data.markdown;
+    workspace.saveDocument(response.data.details);
+    editing.value = false;
+    notifySuccess('Документ сохранён.');
+  } catch (error) {
+    if (!signal?.aborted) saveError.value = getApiErrorMessage(error);
+  } finally {
+    if (!signal?.aborted) saving.value = false;
+  }
+}
+</script>
+
+<style scoped lang="scss">
+@use '../css/theme/contract' as theme;
+.document-page {
+  width: min(100%, 47rem);
+  min-width: 0;
+  overflow: auto;
+}
+.document-heading {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1rem;
+}
+.document-form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+.document-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  margin-block: 1.5rem;
+}
+.error {
+  color: theme.token('app-negative');
+}
+.child-documents {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 2rem;
+}
+</style>

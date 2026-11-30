@@ -20,11 +20,19 @@
           @click="navigationOpen = !navigationOpen"
         />
         <div class="document-heading">
-          <span class="document-name" :title="documentHeader.title || activeSpace.name">{{
-            documentHeader.title || activeSpace.name
-          }}</span>
+          <span
+            class="document-name"
+            :title="documentHeader.title || activeSpace?.name || 'Рабочее пространство'"
+            >{{ documentHeader.title || activeSpace?.name || 'Рабочее пространство' }}</span
+          >
           <span v-if="documentHeader.title" class="document-state">
-            <q-icon name="lock_outline" size="0.875rem" aria-label="Личный доступ" />
+            <q-icon
+              :name="documentHeader.visibility === 'Public' ? 'group' : 'lock_outline'"
+              size="0.875rem"
+              :aria-label="
+                documentHeader.visibility === 'Public' ? 'Общий доступ' : 'Личный доступ'
+              "
+            />
             <span role="status">{{ documentHeader.status }}</span>
           </span>
         </div>
@@ -83,8 +91,7 @@ import { useRoute } from 'vue-router';
 import WorkspaceNav from '../components/navigation/WorkspaceNav.vue';
 import { provideWorkspace } from '../composables/useWorkspace';
 
-const { documentHeader, activeSpace, loadProjects, selectSpace, spaceForProject } =
-  provideWorkspace();
+const { documentHeader, activeSpace, loadSpaces } = provideWorkspace();
 const route = useRoute();
 const $q = useQuasar();
 const isCapacitor = computed(() => $q.platform.is.capacitor);
@@ -92,14 +99,7 @@ const drawerBreakpoint = 599;
 const navigationOpen = ref($q.screen.width > drawerBreakpoint);
 const main = ref<HTMLElement>();
 
-onMounted(loadProjects);
-watch(
-  () => route.params.id,
-  (id) => {
-    if (typeof id === 'string') selectSpace(spaceForProject(id));
-  },
-  { immediate: true },
-);
+onMounted(loadSpaces);
 watch(
   () => route.path,
   () => main.value?.scrollTo(0, 0),

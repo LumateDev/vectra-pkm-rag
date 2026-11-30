@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\..\Shared\VectraPKM.Shared.Api\VectraPKM.Shared.Api.csproj" />
+    <ProjectReference Include="..\VectraPKM.Workspaces.Application\VectraPKM.Workspaces.Application.csproj" />
+    <ProjectReference Include="..\VectraPKM.Workspaces.Infrastructure\VectraPKM.Workspaces.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

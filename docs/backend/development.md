@@ -86,14 +86,20 @@ dotnet ef migrations add InitialAuth `
 
 ### Применение миграций
 
-Из каталога `backend` примени миграции Auth, затем Projects. Оба контекста
-используют базу из `ConnectionStrings:Auth`. Таблица проектов ссылается на
-`AspNetUsers`, таблица заметок — на проекты.
+Из каталога `backend` примени миграции Auth, затем Workspaces. Оба контекста
+используют базу из `ConnectionStrings:Auth`. Пространства и документы ссылаются на `AspNetUsers`. Дочерний документ принадлежит тому же пространству, что и родитель.
 
 ```bash
 dotnet ef database update --project src/Modules/Auth/VectraPKM.Auth.Infrastructure --startup-project src/VectraPKM.Api --context AuthDbContext --configuration Release -- --environment Development
-dotnet ef database update --project src/Modules/Projects/VectraPKM.Projects.Infrastructure --startup-project src/VectraPKM.Api --context ProjectsDbContext --configuration Release -- --environment Development
+dotnet ef database update --project src/Modules/Workspaces/VectraPKM.Workspaces.Infrastructure --startup-project src/VectraPKM.Api --context WorkspacesDbContext --configuration Release -- --environment Development
 ```
+
+Миграция `ReplaceProjectsAndNotes` переносит существующие проекты и заметки в
+документы, сохраняя их идентификаторы, заголовки и текст. Каждому существующему
+пользователю создаётся личное пространство. Перед применением сделайте резервную
+копию БД. Обратная миграция не поддерживается: старая схема не представляет
+содержимое корневых документов, произвольную вложенность и разрешения.
+Таблица истории `__ProjectsMigrationsHistory` сохранена для совместимости.
 
 ### Просмотр миграций
 

@@ -1,7 +1,18 @@
 <template>
   <section class="workspace-page" aria-labelledby="workspace-title">
-    <h1 id="workspace-title">{{ activeSpace.name }}</h1>
-    <p>Откройте страницу или создайте её в боковом меню.</p>
+    <h1 id="workspace-title">{{ activeSpace?.name ?? 'Рабочее пространство' }}</h1>
+    <p v-if="spacesLoading" role="status">Загружаем пространства…</p>
+    <template v-else-if="spacesError">
+      <p role="alert">{{ spacesError }}</p>
+      <q-btn flat no-caps label="Повторить" @click="loadSpaces" />
+    </template>
+    <p v-else>
+      {{
+        activeSpace
+          ? 'Откройте документ или создайте его в боковом меню.'
+          : 'Создайте пространство через меню внизу боковой панели.'
+      }}
+    </p>
   </section>
 </template>
 
@@ -9,8 +20,8 @@
 import { useMeta } from 'quasar';
 import { useWorkspace } from '../composables/useWorkspace';
 
-const { activeSpace } = useWorkspace();
-useMeta(() => ({ title: `${activeSpace.value.name} · VectraPKM` }));
+const { activeSpace, spacesLoading, spacesError, loadSpaces } = useWorkspace();
+useMeta(() => ({ title: `${activeSpace.value?.name ?? 'Рабочее пространство'} · VectraPKM` }));
 </script>
 
 <style scoped lang="scss">

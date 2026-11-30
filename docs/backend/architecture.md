@@ -5,7 +5,7 @@ Backend — модульный монолит на .NET 10. Решение: `bac
 
 ```text
 Клиент → VectraPKM.Api → Auth
-                     → будущие модули
+                     → Workspaces
 ```
 
 ## Хост и модули
@@ -16,6 +16,14 @@ Gateway и YARP удалены: для одного публичного при�
 
 `src/Modules/Auth` — модуль пользователей и аутентификации на ASP.NET Core Identity.
 Подробности: [Auth](modules/auth.md).
+
+`src/Modules/Workspaces` — пространства, участники и документы произвольной
+вложенности. `WorkspacesDbContext` владеет таблицами `Workspaces`, `WorkspaceMembers`,
+`Documents`, `DocumentMembers`. Доступ к дочерним документам наследуется от корня.
+Public доступен всем участникам пространства с полными правами, Private — создателю
+и явно приглашённым пользователям. Приглашение в документ не включает пользователя
+в участники пространства. Идентификаторы и нормализованные логины Auth отображены
+в Infrastructure через `WorkspaceUser` для внешних ключей и поиска приглашённых.
 
 Каждый модуль имеет собственные проекты Api, Application, Domain и
 Infrastructure. Domain не зависит от внешних слоёв; Application зависит от

@@ -28,26 +28,13 @@ const routes: RouteRecordRaw[] = [
     children: [
       {
         path: '',
-        alias: '/projects',
         name: 'workspace',
         component: () => import('../pages/WorkspacePage.vue'),
       },
       {
-        path: '/projects/:id',
-        name: 'project',
-        component: () => import('../pages/ProjectPage.vue'),
-        props: true,
-      },
-      {
-        path: '/projects/:id/notes/new',
-        name: 'new-note',
-        component: () => import('../pages/NotePage.vue'),
-        props: true,
-      },
-      {
-        path: '/projects/:id/notes/:noteId',
-        name: 'note',
-        component: () => import('../pages/NotePage.vue'),
+        path: '/documents/:id',
+        name: 'document',
+        component: () => import('../pages/DocumentPage.vue'),
         props: true,
       },
     ],

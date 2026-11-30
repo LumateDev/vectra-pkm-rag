@@ -28,7 +28,7 @@
           dense
           clearable
           type="search"
-          aria-label="Поиск страниц и заметок"
+          aria-label="Поиск документов"
           placeholder="Поиск"
           class="sidebar-search"
         >
@@ -38,7 +38,11 @@
         </q-input>
       </div>
 
-      <WorkspacePages :search="search ?? ''" @create-page="createOpen = true" />
+      <WorkspacePages
+        :search="search ?? ''"
+        @create-document="startCreate"
+        @create-child="startChild"
+      />
 
       <footer class="sidebar-footer">
         <WorkspaceMenu />
@@ -64,7 +68,7 @@
   >
     <q-card class="create-dialog">
       <q-card-section>
-        <h2 id="new-page-heading">Новая страница</h2>
+        <h2 id="new-page-heading">Новый документ</h2>
       </q-card-section>
       <q-card-section>
         <q-form class="create-form" @submit="createPage">
@@ -72,7 +76,7 @@
             v-model="pageName"
             autofocus
             outlined
-            label="Название страницы"
+            label="Заголовок документа"
             :readonly="isCreating"
             @update:model-value="createError = ''"
           />
@@ -98,7 +102,8 @@
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { getApiErrorMessage } from '../../api/axios-instance';
-import { getProjects } from '../../api/generated/endpoints/projects/projects';
+import { getDocuments } from '../../api/generated/endpoints/documents/documents';
+import type { DocumentVisibility } from '../../api/generated/models';
 import { useWorkspace } from '../../composables/useWorkspace';
 import AppBrand from '../AppBrand.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
@@ -106,11 +111,23 @@ import WorkspacePages from './WorkspacePages.vue';
 
 defineProps<{ breakpoint: number }>();
 const isOpen = defineModel<boolean>({ required: true });
-const { activeSpace, saveProject, assignProject } = useWorkspace();
+const { activeSpace, saveDocument } = useWorkspace();
 const router = useRouter();
-const api = getProjects();
+const api = getDocuments();
 const search = ref<string | null>('');
 const createOpen = ref(false);
+const visibility = ref<DocumentVisibility | null>(null);
+const parentId = ref<string | null>(null);
+function startCreate(value: DocumentVisibility) {
+  visibility.value = value;
+  parentId.value = null;
+  createOpen.value = true;
+}
+function startChild(id: string) {
+  visibility.value = null;
+  parentId.value = id;
+  createOpen.value = true;
+}
 const pageName = ref('');
 const createError = ref('');
 const isCreating = ref(false);
@@ -126,20 +143,25 @@ function resetCreateForm() {
 async function createPage() {
   const name = pageName.value.trim();
   if (!name || isCreating.value) return;
-  const spaceId = activeSpace.value.id;
+  const spaceId = activeSpace.value?.id;
+  if (!spaceId) return;
 
   isCreating.value = true;
   createError.value = '';
   try {
-    const response = await api.createProject({ name });
+    const response = await api.createDocument(spaceId, {
+      title: name,
+      markdown: '',
+      parentDocumentId: parentId.value,
+      ...(visibility.value !== null ? { visibility: visibility.value } : {}),
+    });
     if (response.error || !response.data)
-      throw new Error(response.error || 'Не удалось создать страницу.');
+      throw new Error(response.error || 'Не удалось создать документ.');
 
-    assignProject(response.data.id, spaceId);
-    saveProject(response.data);
+    saveDocument(response.data.details);
     createOpen.value = false;
     search.value = '';
-    await router.push({ name: 'project', params: { id: response.data.id } });
+    await router.push({ name: 'document', params: { id: response.data.details.id } });
   } catch (error) {
     createError.value = getApiErrorMessage(error);
   } finally {
