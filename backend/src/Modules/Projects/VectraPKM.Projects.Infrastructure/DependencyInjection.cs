@@ -26,6 +26,7 @@ public static class DependencyInjection
                 postgres => postgres.MigrationsHistoryTable("__ProjectsMigrationsHistory")));
         services.AddScoped<IProjectStore, ProjectStore>();
         services.AddScoped<INoteStore, NoteStore>();
+        services.AddScoped<IWorkspaceStore, WorkspaceStore>();
         return services;
     }
 }
