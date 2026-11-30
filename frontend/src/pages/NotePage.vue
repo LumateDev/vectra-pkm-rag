@@ -11,6 +11,10 @@
     <h1 id="note-title">{{ heading }}</h1>
     <p v-if="isLoading" role="status">Загружаем заметку…</p>
     <p v-else-if="loadError" class="note-error" role="alert">{{ loadError }}</p>
+    <div v-else-if="!isEditing" class="note-reading">
+      <p class="note-text">{{ markdown || 'Заметка пока пуста.' }}</p>
+      <q-btn flat no-caps icon="edit" label="Редактировать" @click="isEditing = true" />
+    </div>
     <q-form v-else class="note-form" @submit="saveNote">
       <q-input
         v-model="title"
@@ -46,7 +50,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios';
 import { useMeta } from 'quasar';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, watchEffect, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { getApiErrorMessage } from '../api/axios-instance';
 import { getNotes } from '../api/generated/endpoints/notes/notes';
@@ -57,15 +61,36 @@ const props = defineProps<{ id: string; noteId?: string }>();
 const router = useRouter();
 const api = getNotes();
 const { notifySuccess } = useNotify();
-const { saveNote: updateWorkspaceNote } = useWorkspace();
-const heading = computed(() => (props.noteId ? 'Редактирование заметки' : 'Новая заметка'));
+const { documentHeader, saveNote: updateWorkspaceNote } = useWorkspace();
 const title = ref('');
+const savedTitle = ref('');
+const heading = computed(() => (props.noteId ? savedTitle.value || 'Заметка' : 'Новая заметка'));
 const markdown = ref('');
+const isEditing = ref(!props.noteId);
 const isLoading = ref(false);
 const isSaving = ref(false);
 const loadError = ref('');
 const saveError = ref('');
 let noteRequest: AbortController | undefined;
+
+watchEffect(() => {
+  documentHeader.title = heading.value;
+  documentHeader.status = isLoading.value
+    ? 'Загрузка…'
+    : loadError.value
+      ? 'Не удалось открыть'
+      : isSaving.value
+        ? 'Сохранение…'
+        : saveError.value
+          ? 'Не сохранено'
+          : isEditing.value
+            ? 'Редактирование'
+            : 'Сохранено';
+});
+onUnmounted(() => {
+  documentHeader.title = '';
+  documentHeader.status = '';
+});
 
 useMeta(() => ({ title: `${heading.value} · VectraPKM` }));
 
@@ -76,10 +101,12 @@ watch(
     noteRequest = request;
     onCleanup(() => request.abort());
     title.value = '';
+    savedTitle.value = '';
     markdown.value = '';
     loadError.value = '';
     saveError.value = '';
     isSaving.value = false;
+    isEditing.value = !noteId;
     isLoading.value = Boolean(noteId);
     if (!noteId) return;
 
@@ -90,6 +117,7 @@ watch(
         throw new Error(result.error || 'Не удалось открыть заметку.');
       }
       title.value = result.data.title;
+      savedTitle.value = result.data.title;
       markdown.value = result.data.markdown;
     } catch (cause) {
       if (request.signal.aborted) return;
@@ -124,7 +152,9 @@ async function saveNote() {
     }
 
     title.value = result.data.title;
+    savedTitle.value = result.data.title;
     markdown.value = result.data.markdown;
+    if (noteId) isEditing.value = false;
     updateWorkspaceNote(id, result.data);
     notifySuccess('Заметка сохранена.');
     if (!noteId) await router.replace({ name: 'note', params: { id, noteId: result.data.id } });
@@ -140,7 +170,7 @@ async function saveNote() {
 @use '../css/theme/contract' as theme;
 
 .note-page {
-  width: min(100%, 66rem);
+  width: min(100%, 47rem);
   min-width: 0;
   overflow: auto;
 }
@@ -155,6 +185,21 @@ h1 {
   font-size: clamp(1.875rem, 5vw, 2.5rem);
   line-height: 1.15;
   font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.note-reading {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.note-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  white-space: pre-wrap;
 }
 
 .note-form {

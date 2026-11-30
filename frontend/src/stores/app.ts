@@ -1,17 +1,12 @@
 import { usePreferredDark, useStorage } from '@vueuse/core';
 import { defineStore } from 'pinia';
+import { Dark } from 'quasar';
 import { computed, ref } from 'vue';
 import { version as clientVersion } from '../../package.json';
 import { getSystem } from '../api/generated/endpoints/system/system';
 
 const themeModes = ['system', 'light', 'dark'] as const;
-const themeSchemes = [
-  'neutral-indigo',
-  'graphite-mint',
-  'steel-amber',
-  'pacific-ocean',
-  'amnezia-anarchy',
-] as const;
+const themeSchemes = ['neutral-indigo', 'graphite-mint', 'steel-amber', 'pacific-ocean'] as const;
 const fontSizes = ['small', 'medium', 'large'] as const;
 
 export type ThemeMode = (typeof themeModes)[number];
@@ -41,16 +36,25 @@ export const useAppStore = defineStore('app', () => {
   );
   const apiVersion = ref<string | null>(null);
 
-  function setThemeMode(mode: ThemeMode) {
+  function setTheme(mode: ThemeMode) {
     themeMode.value = mode;
-  }
-
-  function toggleTheme() {
-    setThemeMode(isDark.value ? 'light' : 'dark');
   }
 
   function setThemeScheme(scheme: ThemeScheme) {
     themeScheme.value = scheme;
+  }
+
+  function setAppFontSize(size: AppFontSize) {
+    appFontSize.value = size;
+  }
+
+  function applyAppearance() {
+    if (typeof document === 'undefined') return;
+
+    Dark.set(isDark.value);
+    const root = document.documentElement;
+    root.setAttribute('data-theme-scheme', themeScheme.value);
+    root.setAttribute('data-app-font-size', appFontSize.value);
   }
 
   async function loadApiVersion() {
@@ -66,12 +70,12 @@ export const useAppStore = defineStore('app', () => {
     themeMode,
     themeScheme,
     appFontSize,
-    isDark,
     clientVersion,
     apiVersion,
-    setThemeMode,
-    toggleTheme,
+    setTheme,
     setThemeScheme,
+    setAppFontSize,
+    applyAppearance,
     loadApiVersion,
   };
 });

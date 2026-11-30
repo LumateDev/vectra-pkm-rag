@@ -1,15 +1,9 @@
-<script setup lang="ts">
-import AppBrand from '../components/AppBrand.vue';
-import ThemeToggle from '../components/ThemeToggle.vue';
-</script>
-
 <template>
   <q-layout view="hHh lpR fFf">
     <q-page-container>
       <q-page class="auth-page">
         <header class="auth-header">
           <AppBrand />
-          <ThemeToggle />
         </header>
         <div class="auth-main"><router-view /></div>
         <footer class="auth-footer">Ваше пространство для знаний.</footer>
@@ -18,14 +12,14 @@ import ThemeToggle from '../components/ThemeToggle.vue';
   </q-layout>
 </template>
 
+<script setup lang="ts">
+import AppBrand from '../components/AppBrand.vue';
+</script>
+
 <style scoped lang="scss">
 @use '../css/theme/contract' as theme;
 
 .auth-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
   font-size: 1.3125rem;
 }
 

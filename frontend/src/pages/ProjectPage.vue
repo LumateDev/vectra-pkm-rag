@@ -1,9 +1,9 @@
 <template>
   <section class="project" aria-labelledby="project-title">
     <q-btn
-      :to="{ name: 'projects' }"
+      :to="{ name: 'workspace' }"
       icon="arrow_back"
-      label="Все проекты"
+      label="Рабочее пространство"
       flat
       no-caps
       class="back-link"
@@ -53,7 +53,7 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios';
 import { useMeta } from 'quasar';
-import { ref, watch } from 'vue';
+import { ref, watch, watchEffect, onUnmounted } from 'vue';
 import { getApiErrorMessage } from '../api/axios-instance';
 import { getProjects } from '../api/generated/endpoints/projects/projects';
 import type { ProjectResponse } from '../api/generated/models';
@@ -62,7 +62,7 @@ import { useWorkspace } from '../composables/useWorkspace';
 
 const props = defineProps<{ id: string }>();
 const api = getProjects();
-const { saveProject } = useWorkspace();
+const { documentHeader, saveProject } = useWorkspace();
 const project = ref<ProjectResponse>();
 const isLoading = ref(true);
 const error = ref('');
@@ -71,6 +71,21 @@ const isSaving = ref(false);
 const newName = ref('');
 const renameError = ref('');
 let projectRequest: AbortController | undefined;
+
+watchEffect(() => {
+  documentHeader.title = project.value?.name ?? 'Страница';
+  documentHeader.status = isLoading.value
+    ? 'Загрузка…'
+    : error.value
+      ? 'Не удалось открыть'
+      : isSaving.value
+        ? 'Сохранение…'
+        : 'Личная';
+});
+onUnmounted(() => {
+  documentHeader.title = '';
+  documentHeader.status = '';
+});
 
 useMeta(() => ({ title: `${project.value?.name ?? 'Проект'} · VectraPKM` }));
 
@@ -145,7 +160,7 @@ async function renameProject() {
 @use '../css/theme/contract' as theme;
 
 .project {
-  width: min(100%, 66rem);
+  width: min(100%, 47rem);
   min-width: 0;
   overflow: auto;
   overflow-wrap: anywhere;

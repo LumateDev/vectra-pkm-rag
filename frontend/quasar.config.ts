@@ -3,7 +3,7 @@ import { defineConfig } from '#q-app';
 const apiProxyTarget = new URL(import.meta.env.API_PROXY_TARGET || 'https://127.0.0.1:7000');
 
 export default defineConfig(() => ({
-  boot: ['theme', 'api'],
+  boot: ['main'],
   css: ['app.scss'],
   extras: ['material-icons'],
   build: {

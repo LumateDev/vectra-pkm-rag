@@ -1,9 +1,3 @@
-<script setup lang="ts">
-import { useMeta } from 'quasar';
-
-useMeta({ title: 'Страница не найдена · VectraPKM' });
-</script>
-
 <template>
   <section class="not-found" aria-labelledby="not-found-title">
     <div class="not-found__code" aria-hidden="true">404<span class="not-found__dot">.</span></div>
@@ -22,6 +16,12 @@ useMeta({ title: 'Страница не найдена · VectraPKM' });
     <span class="not-found__hint">Ваши знания на месте. Осталось найти дорогу.</span>
   </section>
 </template>
+
+<script setup lang="ts">
+import { useMeta } from 'quasar';
+
+useMeta({ title: 'Страница не найдена · VectraPKM' });
+</script>
 
 <style scoped lang="scss">
 @use '../css/theme/contract' as theme;

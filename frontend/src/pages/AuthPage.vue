@@ -173,7 +173,7 @@ async function onSubmit() {
     } else {
       await authStore.login({ login: login.value, password: password.value }, controller.signal);
       if (!controller.signal.aborted) {
-        await router.replace({ name: 'projects' });
+        await router.replace({ name: 'workspace' });
       }
     }
   } catch (cause) {

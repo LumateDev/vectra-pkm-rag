@@ -21,7 +21,7 @@ export default defineRouter(({ store }) => {
 
     // После входа возвращаем пользователя из гостевых страниц к проектам.
     if (to.meta.guestOnly && authStore.isLoggedIn) {
-      return { name: 'projects' };
+      return { name: 'workspace' };
     }
   });
 
