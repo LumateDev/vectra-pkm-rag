@@ -26,7 +26,7 @@
           v-model="search"
           outlined
           dense
-          clearable
+          @keydown.esc.prevent.stop="resetSearch"
           type="search"
           aria-label="Поиск документов"
           placeholder="Поиск"
@@ -115,6 +115,9 @@ const { activeSpace, saveDocument } = useWorkspace();
 const router = useRouter();
 const api = getDocuments();
 const search = ref<string | null>('');
+function resetSearch() {
+  search.value = '';
+}
 const createOpen = ref(false);
 const visibility = ref<DocumentVisibility | null>(null);
 const parentId = ref<string | null>(null);
