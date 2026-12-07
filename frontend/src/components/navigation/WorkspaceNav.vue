@@ -26,7 +26,7 @@
           v-model="search"
           outlined
           dense
-          :clearable="false"
+          @keydown.esc.prevent.stop="resetSearch"
           type="search"
           aria-label="Поиск документов"
           placeholder="Поиск"
