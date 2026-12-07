@@ -6,6 +6,15 @@
       <q-btn flat no-caps label="Повторить" @click="loadDocument" />
     </template>
     <template v-else-if="current">
+      <router-link
+        v-if="parentDocument"
+        class="parent-link"
+        :to="{ name: 'document', params: { id: parentDocument.id } }"
+        :aria-label="`К родительскому документу «${parentDocument.title}»`"
+      >
+        <q-icon name="arrow_upward" size="1rem" aria-hidden="true" />
+        <span>{{ parentDocument.title }}</span>
+      </router-link>
       <header class="document-heading">
         <h1 id="document-title">{{ current.details.title }}</h1>
         <q-btn
@@ -55,7 +64,11 @@
 import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
 import { useMeta } from 'quasar';
 import { getDocuments } from '../api/generated/endpoints/documents/documents';
-import { DocumentAccessLevel, type DocumentResponse } from '../api/generated/models';
+import {
+  DocumentAccessLevel,
+  type DocumentResponse,
+  type DocumentSummary,
+} from '../api/generated/models';
 import { getApiErrorMessage } from '../api/axios-instance';
 import { useWorkspace } from '../composables/useWorkspace';
 import { useNotify } from '../composables/useNotify';
@@ -65,6 +78,7 @@ const api = getDocuments();
 const workspace = useWorkspace();
 const { notifySuccess } = useNotify();
 const current = ref<DocumentResponse>();
+const parentDocument = ref<DocumentSummary>();
 const loading = ref(false);
 const saving = ref(false);
 const editing = ref(false);
@@ -109,6 +123,7 @@ async function loadDocument() {
   const pending = new AbortController();
   request = pending;
   current.value = undefined;
+  parentDocument.value = undefined;
   loading.value = true;
   loadError.value = '';
   saveError.value = '';
@@ -124,10 +139,22 @@ async function loadDocument() {
     markdown.value = response.data.markdown;
     workspace.selectSpace(response.data.details.workspaceId);
     workspace.saveDocument(response.data.details);
+    if (response.data.details.parentDocumentId)
+      void loadParentDocument(response.data.details.parentDocumentId, pending.signal);
   } catch (error) {
     if (!pending.signal.aborted) loadError.value = getApiErrorMessage(error);
   } finally {
     if (!pending.signal.aborted) loading.value = false;
+  }
+}
+
+async function loadParentDocument(id: string, signal: AbortSignal) {
+  try {
+    const response = await api.getDocument(id, { signal });
+    if (signal.aborted) return;
+    if (!response.error && response.data) parentDocument.value = response.data.details;
+  } catch {
+    // Недоступный родитель не мешает чтению текущего документа.
   }
 }
 watch(
@@ -178,6 +205,25 @@ async function save() {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+}
+
+.parent-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  margin-bottom: 1rem;
+  color: theme.token('app-link');
+  font-size: 0.875rem;
+  text-decoration: none;
+
+  span {
+    overflow-wrap: anywhere;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 h1 {
   margin: 0;
