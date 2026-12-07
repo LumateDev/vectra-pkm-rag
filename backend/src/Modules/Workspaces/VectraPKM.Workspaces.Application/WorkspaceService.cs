@@ -26,4 +26,19 @@ public sealed class WorkspaceService(IWorkspaceStore store)
         ArgumentOutOfRangeException.ThrowIfEqual(userId, Guid.Empty);
         return store.ListByUserAsync(userId, cancellationToken);
     }
+
+    /// <summary>Переименовывает пространство, если текущий пользователь является владельцем.</summary>
+    /// <param name="id">Идентификатор пространства.</param>
+    /// <param name="ownerId">Идентификатор текущего пользователя.</param>
+    /// <param name="name">Новое название.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Обновлённое пространство либо null при отсутствии доступа.</returns>
+    public async Task<Workspace?> RenameAsync(Guid id, Guid ownerId, string name, CancellationToken cancellationToken)
+    {
+        var workspace = await store.FindByOwnerAsync(id, ownerId, cancellationToken);
+        if (workspace is null) return null;
+
+        workspace.Rename(name, DateTimeOffset.UtcNow);
+        return await store.SaveNameAsync(workspace, cancellationToken) ? workspace : null;
+    }
 }

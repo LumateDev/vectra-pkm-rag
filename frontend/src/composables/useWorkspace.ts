@@ -95,6 +95,14 @@ export function provideWorkspace() {
     activeSpaceId.value = id;
   }
 
+  async function renameSpace(id: string, name: string) {
+    const response = await api.renameWorkspace(id, { name });
+    if (response.error || !response.data)
+      throw new Error(response.error || 'Не удалось переименовать пространство.');
+    const index = spaces.value.findIndex((space) => space.id === id);
+    if (index !== -1) spaces.value.splice(index, 1, response.data);
+  }
+
   function saveDocument(document: DocumentSummary) {
     if (document.workspaceId !== activeSpace.value?.id) return;
     // Запрос списка мог начаться до сохранения и вернуть устаревшие данные.
@@ -122,6 +130,7 @@ export function provideWorkspace() {
     loadSpaces,
     loadDocuments,
     createSpace,
+    renameSpace,
     selectSpace,
     saveDocument,
   };

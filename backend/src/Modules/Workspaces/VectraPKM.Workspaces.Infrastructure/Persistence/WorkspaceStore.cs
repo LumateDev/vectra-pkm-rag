@@ -8,6 +8,22 @@ namespace VectraPKM.Workspaces.Infrastructure.Persistence;
 internal sealed class WorkspaceStore(WorkspacesDbContext db) : IWorkspaceStore
 {
     /// <inheritdoc />
+    public Task<Workspace?> FindByOwnerAsync(Guid id, Guid ownerId, CancellationToken cancellationToken)
+        => db.Workspaces.AsNoTracking().SingleOrDefaultAsync(
+            workspace => workspace.Id == id && workspace.OwnerId == ownerId, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<bool> SaveNameAsync(Workspace workspace, CancellationToken cancellationToken)
+    {
+        var updated = await db.Workspaces
+            .Where(item => item.Id == workspace.Id && item.OwnerId == workspace.OwnerId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.Name, workspace.Name)
+                .SetProperty(item => item.UpdatedAt, workspace.UpdatedAt), cancellationToken);
+        return updated == 1;
+    }
+
+    /// <inheritdoc />
     public async Task AddAsync(Workspace workspace, CancellationToken cancellationToken)
     {
         db.Workspaces.Add(workspace);

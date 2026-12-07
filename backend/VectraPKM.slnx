@@ -4,6 +4,7 @@
     <Project Path="src/Shared/VectraPKM.Shared.Api/VectraPKM.Shared.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/VectraPKM.Workspaces.Tests/VectraPKM.Workspaces.Tests.csproj" />
     <Project Path="tests/VectraPKM.Auth.Tests/VectraPKM.Auth.Tests.csproj" />
     <Project Path="tests/VectraPKM.Shared.Api.Tests/VectraPKM.Shared.Api.Tests.csproj" />
   </Folder>
