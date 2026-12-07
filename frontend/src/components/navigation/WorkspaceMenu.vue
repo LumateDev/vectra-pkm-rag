@@ -88,7 +88,12 @@
       </q-menu>
     </q-btn>
 
-    <q-dialog v-model="managementOpen" aria-labelledby="manage-space-heading">
+    <q-dialog
+      v-model="managementOpen"
+      :persistent="isRenaming"
+      aria-labelledby="manage-space-heading"
+      @before-show="startRename"
+    >
       <q-card class="account-dialog">
         <q-card-section class="dialog-heading">
           <h2 id="manage-space-heading">Управление пространством</h2>
@@ -99,10 +104,29 @@
             icon="close"
             size="0.875rem"
             aria-label="Закрыть управление пространством"
+            :disable="isRenaming"
           />
         </q-card-section>
         <q-card-section class="appearance-settings">
-          <q-input :model-value="name" outlined readonly label="Название пространства" />
+          <q-form class="appearance-settings" @submit="renameWorkspace">
+            <q-input
+              v-model="renameName"
+              outlined
+              label="Название пространства"
+              :readonly="!isOwner || isRenaming"
+              @update:model-value="renameError = ''"
+            />
+            <p v-if="renameError" class="rename-error" role="alert">{{ renameError }}</p>
+            <q-btn
+              v-if="isOwner"
+              type="submit"
+              no-caps
+              color="primary"
+              label="Сохранить название"
+              :loading="isRenaming"
+              :disable="!renameName.trim() || renameName.trim() === name"
+            />
+          </q-form>
           <dl class="profile-fields">
             <div>
               <dt>Ваша роль</dt>
@@ -223,10 +247,13 @@ import { useAuthStore } from '../../stores/auth';
 const auth = useAuthStore();
 const app = useAppStore();
 const { notifyError } = useNotify();
-const { spaces, activeSpace, selectSpace, createSpace } = useWorkspace();
+const { spaces, activeSpace, selectSpace, createSpace, renameSpace } = useWorkspace();
 const router = useRouter();
 const menuOpen = ref(false);
 const managementOpen = ref(false);
+const renameName = ref('');
+const renameError = ref('');
+const isRenaming = ref(false);
 const isOwner = computed(() => activeSpace.value?.role === 'owner');
 const roleLabel = computed(
   () =>
@@ -284,6 +311,28 @@ async function createWorkspace() {
     await openSpace(await createSpace(name));
   } catch (error) {
     notifyError(getApiErrorMessage(error));
+  }
+}
+
+function startRename() {
+  renameName.value = name.value;
+  renameError.value = '';
+}
+
+async function renameWorkspace() {
+  const space = activeSpace.value;
+  const newName = renameName.value.trim();
+  if (!space || !isOwner.value || !newName || isRenaming.value) return;
+
+  isRenaming.value = true;
+  renameError.value = '';
+  try {
+    await renameSpace(space.id, newName);
+    renameName.value = newName;
+  } catch (error) {
+    renameError.value = getApiErrorMessage(error);
+  } finally {
+    isRenaming.value = false;
   }
 }
 </script>
@@ -482,6 +531,11 @@ async function createWorkspace() {
 .appearance-settings {
   display: grid;
   gap: 0.75rem;
+}
+
+.rename-error {
+  margin: 0;
+  color: theme.token('app-negative');
 }
 
 .versions {

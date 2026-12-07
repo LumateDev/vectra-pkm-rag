@@ -50,6 +50,28 @@ public sealed class WorkspacesController(WorkspaceService workspaceService) : Co
         return Ok(new ApiResult<IReadOnlyList<WorkspaceResponse>>(workspaces.Select(ToResponse).ToArray()));
     }
 
+    /// <summary>Переименовывает пространство текущего владельца.</summary>
+    /// <param name="id">Идентификатор пространства.</param>
+    /// <param name="request">Новое название.</param>
+    /// <param name="cancellationToken">Токен отмены запроса.</param>
+    [HttpPatch("{id:guid}", Name = "renameWorkspace")]
+    [ProducesResponseType<ApiResult<WorkspaceResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResult<object>>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiResult<object>>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiResult<object>>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResult<WorkspaceResponse>>> Rename(
+        Guid id, [FromBody] RenameWorkspaceRequest request, CancellationToken cancellationToken)
+    {
+        if (!User.TryGetUserId(out var userId)) return Challenge();
+        var workspace = await workspaceService.RenameAsync(id, userId, request.Name, cancellationToken);
+        if (workspace is null)
+            return NotFound(new ApiResult<object>(error: "Пространство недоступно для переименования."));
+
+        var response = new WorkspaceResponse(
+            workspace.Id, workspace.OwnerId, workspace.Name, "owner", workspace.CreatedAt, workspace.UpdatedAt);
+        return Ok(new ApiResult<WorkspaceResponse>(response));
+    }
+
     private static WorkspaceResponse ToResponse(WorkspaceSummary workspace)
         => new(workspace.Id, workspace.OwnerId, workspace.Name, workspace.Role, workspace.CreatedAt, workspace.UpdatedAt);
 }

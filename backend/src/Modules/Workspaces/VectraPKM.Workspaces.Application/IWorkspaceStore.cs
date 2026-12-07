@@ -14,4 +14,10 @@ public interface IWorkspaceStore
     /// <param name="userId">Идентификатор пользователя.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     Task<IReadOnlyList<WorkspaceSummary>> ListByUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Возвращает пространство, только если пользователь является владельцем.</summary>
+    Task<Workspace?> FindByOwnerAsync(Guid id, Guid ownerId, CancellationToken cancellationToken);
+
+    /// <summary>Сохраняет название и время изменения с повторной проверкой владельца.</summary>
+    Task<bool> SaveNameAsync(Workspace workspace, CancellationToken cancellationToken);
 }

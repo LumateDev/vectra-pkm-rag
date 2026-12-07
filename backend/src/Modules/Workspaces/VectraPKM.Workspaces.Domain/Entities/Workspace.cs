@@ -33,4 +33,14 @@ public sealed class Workspace
         CreatedAt = createdAt.ToUniversalTime();
         UpdatedAt = CreatedAt;
     }
+
+    /// <summary>Переименовывает пространство и обновляет время изменения.</summary>
+    /// <param name="name">Новое непустое название.</param>
+    /// <param name="updatedAt">Время изменения.</param>
+    public void Rename(string name, DateTimeOffset updatedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Name = name.Trim();
+        UpdatedAt = updatedAt.ToUniversalTime();
+    }
 }
