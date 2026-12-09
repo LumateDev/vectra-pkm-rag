@@ -8,6 +8,9 @@
   >
     <div class="sidebar">
       <header class="sidebar-header">
+        <router-link :to="{ name: 'workspace' }" aria-label="Vectra PKM — рабочее пространство">
+          <AppBrand />
+        </router-link>
         <q-btn
           flat
           round
@@ -16,9 +19,6 @@
           aria-label="Свернуть боковую панель"
           @click="isOpen = false"
         />
-        <router-link :to="{ name: 'workspace' }" aria-label="Vectra PKM — рабочее пространство">
-          <AppBrand />
-        </router-link>
       </header>
 
       <div class="sidebar-actions">
@@ -30,7 +30,6 @@
           type="search"
           aria-label="Поиск документов"
           placeholder="Поиск"
-          class="sidebar-search"
         >
           <template #prepend>
             <q-icon name="search" size="1.125rem" />
@@ -222,11 +221,6 @@ async function createPage() {
   display: grid;
   gap: 0.375rem;
   padding: 0 0.75rem 0.625rem;
-}
-
-.sidebar-search :deep(.q-field__control::before),
-.sidebar-search :deep(.q-field__control:hover::before) {
-  border-color: theme.token('app-border');
 }
 
 :global(.workspace-notifications-menu) {

@@ -21,7 +21,12 @@ export function provideWorkspace() {
   const auth = useAuthStore();
   const api = getWorkspaces();
   const documentsApi = getDocuments();
-  const documentHeader = reactive({ title: '', status: '', visibility: 'Private' });
+  const documentHeader = reactive({
+    title: '',
+    status: '',
+    visibility: 'Private',
+    document: null as DocumentSummary | null,
+  });
   const spaces = ref<WorkspaceResponse[]>([]);
   const activeSpaceId = useSessionStorage(`vectra-active-workspace:${auth.currentUser?.id}`, '');
   const activeSpace = computed(() =>

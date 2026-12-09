@@ -15,6 +15,14 @@
   text-rendering: optimizeLegibility;
 }
 
+// Применяем общий цвет к контуру полей. Quasar оформляет фокус и ошибки.
+body .q-field--outlined:not(.q-field--highlighted) .q-field__control {
+  &::before,
+  &:hover::before {
+    border-color: theme-contract.token('app-border');
+  }
+}
+
 :root[data-app-font-size='small'] {
   font-size: 93.75%;
 }

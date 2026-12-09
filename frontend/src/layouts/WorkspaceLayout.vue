@@ -20,7 +20,13 @@
           @click="navigationOpen = !navigationOpen"
         />
         <div class="document-heading">
+          <DocumentBreadcrumbs
+            v-if="documentHeader.document"
+            :document="documentHeader.document"
+            :documents="documents.items"
+          />
           <span
+            v-else
             class="document-name"
             :title="documentHeader.title || activeSpace?.name || 'Рабочее пространство'"
             >{{ documentHeader.title || activeSpace?.name || 'Рабочее пространство' }}</span
@@ -89,9 +95,10 @@ import { useQuasar } from 'quasar';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import WorkspaceNav from '../components/navigation/WorkspaceNav.vue';
+import DocumentBreadcrumbs from '../components/navigation/DocumentBreadcrumbs.vue';
 import { provideWorkspace } from '../composables/useWorkspace';
 
-const { documentHeader, activeSpace, loadSpaces } = provideWorkspace();
+const { documentHeader, activeSpace, documents, loadSpaces } = provideWorkspace();
 const route = useRoute();
 const $q = useQuasar();
 const isCapacitor = computed(() => $q.platform.is.capacitor);
@@ -123,7 +130,6 @@ watch(
 }
 
 .workspace-header {
-  border-bottom: 1px solid theme.token('app-border');
   background: theme.token('app-surface');
   color: theme.token('app-text');
 }

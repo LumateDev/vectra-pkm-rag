@@ -98,6 +98,7 @@ let request: AbortController | undefined;
 useMeta(() => ({ title: `${current.value?.details.title ?? 'Документ'} · VectraPKM` }));
 
 watchEffect(() => {
+  workspace.documentHeader.document = current.value?.details ?? null;
   workspace.documentHeader.visibility = current.value?.details.visibility ?? 'Private';
   workspace.documentHeader.title = current.value?.details.title ?? 'Документ';
   workspace.documentHeader.status = loading.value
@@ -115,6 +116,7 @@ watchEffect(() => {
 onBeforeUnmount(() => {
   request?.abort();
   workspace.documentHeader.title = '';
+  workspace.documentHeader.document = null;
   workspace.documentHeader.status = '';
 });
 

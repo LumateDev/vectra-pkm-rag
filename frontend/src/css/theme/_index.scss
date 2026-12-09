@@ -26,11 +26,11 @@ body.body--dark {
 
 @each $scheme, $palette in $palettes {
   :root[data-theme-scheme='#{$scheme}'] {
-    @include contract.emit(map.merge($base-light, map.get($palette, light)));
+    @include contract.emit(map.get($palette, light));
   }
 
   :root[data-theme-scheme='#{$scheme}'] body.body--dark {
-    @include contract.emit(map.merge($base-dark, map.get($palette, dark)));
+    @include contract.emit(map.get($palette, dark));
   }
 }
 

@@ -269,11 +269,6 @@ h1 {
   border-radius: 10px;
 }
 
-.auth-form
-  :deep(.q-field--outlined:not(.q-field--error):not(.q-field--focused) .q-field__control:before) {
-  border-color: theme.token('app-border');
-}
-
 .auth-form :deep(.q-field__label) {
   font-size: 0.875rem;
 }
