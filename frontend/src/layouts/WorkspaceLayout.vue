@@ -74,7 +74,19 @@
             icon="more_horiz"
             size="0.875rem"
             aria-label="Другие действия"
-            disable
+            :disable="!documentHeader.document"
+          >
+            <DocumentActionsMenu
+              v-if="documentHeader.document"
+              :document="documentHeader.document"
+              @rename="renaming = true"
+            />
+          </q-btn>
+          <DocumentRenameMenu
+            v-if="documentHeader.document"
+            v-model="renaming"
+            :document="documentHeader.document"
+            align-right
           />
         </div>
       </q-toolbar>
@@ -96,6 +108,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import WorkspaceNav from '../components/navigation/WorkspaceNav.vue';
 import DocumentBreadcrumbs from '../components/navigation/DocumentBreadcrumbs.vue';
+import DocumentActionsMenu from '../components/navigation/DocumentActionsMenu.vue';
+import DocumentRenameMenu from '../components/navigation/DocumentRenameMenu.vue';
 import { provideWorkspace } from '../composables/useWorkspace';
 
 const { documentHeader, activeSpace, documents, loadSpaces } = provideWorkspace();
@@ -105,11 +119,15 @@ const isCapacitor = computed(() => $q.platform.is.capacitor);
 const drawerBreakpoint = 599;
 const navigationOpen = ref($q.screen.width > drawerBreakpoint);
 const main = ref<HTMLElement>();
+const renaming = ref(false);
 
 onMounted(loadSpaces);
 watch(
   () => route.path,
-  () => main.value?.scrollTo(0, 0),
+  () => {
+    renaming.value = false;
+    main.value?.scrollTo(0, 0);
+  },
   { flush: 'post' },
 );
 </script>

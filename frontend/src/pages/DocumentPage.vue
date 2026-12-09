@@ -16,7 +16,19 @@
         <span>{{ parentDocument.title }}</span>
       </router-link>
       <header class="document-heading">
-        <h1 id="document-title">{{ current.details.title }}</h1>
+        <h1 id="document-title">
+          <button
+            v-if="canEdit"
+            class="document-title-button"
+            :disabled="saving || workspace.renamingIds.has(id)"
+            title="Переименовать документ"
+            @click="renaming = true"
+          >
+            {{ current.details.title }}
+          </button>
+          <template v-else>{{ current.details.title }}</template>
+          <DocumentRenameMenu v-model="renaming" :document="current.details" />
+        </h1>
         <q-btn
           v-if="canEdit && !editing"
           flat
@@ -27,7 +39,6 @@
         />
       </header>
       <q-form v-if="editing" class="document-form" @submit="save">
-        <q-input v-model="title" outlined label="Заголовок" :readonly="saving" />
         <q-input
           v-model="markdown"
           outlined
@@ -43,7 +54,7 @@
           no-caps
           label="Сохранить"
           :loading="saving"
-          :disable="!title.trim()"
+          :disable="workspace.renamingIds.has(id)"
         />
       </q-form>
       <p v-else class="document-text">{{ current.markdown || 'Документ пока пуст.' }}</p>
@@ -72,6 +83,7 @@ import {
 import { getApiErrorMessage } from '../api/axios-instance';
 import { useWorkspace } from '../composables/useWorkspace';
 import { useNotify } from '../composables/useNotify';
+import DocumentRenameMenu from '../components/navigation/DocumentRenameMenu.vue';
 
 const props = defineProps<{ id: string }>();
 const api = getDocuments();
@@ -82,7 +94,7 @@ const parentDocument = ref<DocumentSummary>();
 const loading = ref(false);
 const saving = ref(false);
 const editing = ref(false);
-const title = ref('');
+const renaming = ref(false);
 const markdown = ref('');
 const loadError = ref('');
 const saveError = ref('');
@@ -95,6 +107,11 @@ const children = computed(() =>
   workspace.documents.items.filter((item) => item.parentDocumentId === props.id),
 );
 let request: AbortController | undefined;
+watch(workspace.renamedDocument, (document) => {
+  if (!document) return;
+  if (current.value && document.id === current.value.details.id) current.value.details = document;
+  if (document.id === parentDocument.value?.id) parentDocument.value = document;
+});
 useMeta(() => ({ title: `${current.value?.details.title ?? 'Документ'} · VectraPKM` }));
 
 watchEffect(() => {
@@ -115,6 +132,7 @@ watchEffect(() => {
 });
 onBeforeUnmount(() => {
   request?.abort();
+  if (workspace.savingDocumentId.value === props.id) workspace.savingDocumentId.value = undefined;
   workspace.documentHeader.title = '';
   workspace.documentHeader.document = null;
   workspace.documentHeader.status = '';
@@ -130,6 +148,7 @@ async function loadDocument() {
   loadError.value = '';
   saveError.value = '';
   editing.value = false;
+  renaming.value = false;
   saving.value = false;
   try {
     const response = await api.getDocument(props.id, { signal: pending.signal });
@@ -137,7 +156,6 @@ async function loadDocument() {
     if (response.error || !response.data)
       throw new Error(response.error || 'Не удалось открыть документ.');
     current.value = response.data;
-    title.value = response.data.details.title;
     markdown.value = response.data.markdown;
     workspace.selectSpace(response.data.details.workspaceId);
     workspace.saveDocument(response.data.details);
@@ -166,22 +184,24 @@ watch(
 );
 
 async function save() {
-  if (saving.value || !title.value.trim() || !canEdit.value) return;
+  if (saving.value || !current.value || !canEdit.value || workspace.renamingIds.has(props.id))
+    return;
   const signal = request?.signal;
   if (!signal || signal.aborted) return;
   saving.value = true;
+  const documentId = props.id;
+  workspace.savingDocumentId.value = documentId;
   saveError.value = '';
   try {
     const response = await api.updateDocument(
       props.id,
-      { title: title.value.trim(), markdown: markdown.value },
+      { title: current.value.details.title, markdown: markdown.value },
       { signal },
     );
     if (signal?.aborted) return;
     if (response.error || !response.data)
       throw new Error(response.error || 'Не удалось сохранить документ.');
     current.value = response.data;
-    title.value = response.data.details.title;
     markdown.value = response.data.markdown;
     workspace.saveDocument(response.data.details);
     editing.value = false;
@@ -189,6 +209,8 @@ async function save() {
   } catch (error) {
     if (!signal?.aborted) saveError.value = getApiErrorMessage(error);
   } finally {
+    if (workspace.savingDocumentId.value === documentId)
+      workspace.savingDocumentId.value = undefined;
     if (!signal?.aborted) saving.value = false;
   }
 }
@@ -235,6 +257,20 @@ h1 {
 }
 h2 {
   font-size: 1rem;
+}
+.document-title-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.document-title-button:focus-visible {
+  outline: 2px solid theme.token('app-link');
+  outline-offset: 0.25rem;
 }
 .document-form {
   display: grid;

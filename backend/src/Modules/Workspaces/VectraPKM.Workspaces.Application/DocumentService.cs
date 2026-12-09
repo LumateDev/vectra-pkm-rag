@@ -49,6 +49,18 @@ public sealed class DocumentService(IDocumentStore store)
         return access with { Summary = access.Summary with { Title = access.Document.Title, UpdatedAt = access.Document.UpdatedAt } };
     }
 
+    /// <summary>Переименовывает документ при наличии права редактирования.</summary>
+    public async Task<DocumentSummary?> RenameAsync(Guid id, Guid userId, string title, CancellationToken cancellationToken)
+    {
+        var access = await store.FindAsync(id, userId, cancellationToken);
+        if (access is null || access.Summary.AccessLevel < DocumentAccessLevel.CanEdit)
+            return null;
+
+        access.Document.Rename(title, DateTimeOffset.UtcNow);
+        if (!await store.SaveTitleAsync(access.Document, cancellationToken)) return null;
+        return access.Summary with { Title = access.Document.Title, UpdatedAt = access.Document.UpdatedAt };
+    }
+
     /// <summary>Приглашает пользователя в приватную ветку с указанным уровнем доступа.</summary>
     /// <returns>Результат проверки документа, полномочий и существования приглашённого пользователя.</returns>
     public async Task<DocumentInvitationResult> InviteAsync(Guid id, Guid userId, string login,

@@ -33,6 +33,9 @@ export function provideWorkspace() {
     spaces.value.find((space) => space.id === activeSpaceId.value),
   );
   const documents = reactive({ items: [] as DocumentSummary[], loading: false, error: '' });
+  const renamedDocument = ref<DocumentSummary>();
+  const renamingIds = reactive(new Set<string>());
+  const savingDocumentId = ref<string>();
   const spacesLoading = ref(false);
   const spacesError = ref('');
   let documentRequest: AbortController | undefined;
@@ -120,6 +123,21 @@ export function provideWorkspace() {
     else documents.items.splice(position, 1, document);
   }
 
+  async function renameDocument(id: string, title: string) {
+    if (renamingIds.has(id) || savingDocumentId.value === id)
+      throw new Error('Дождитесь сохранения документа.');
+    renamingIds.add(id);
+    try {
+      const response = await documentsApi.renameDocument(id, { title });
+      if (response.error || !response.data)
+        throw new Error(response.error || 'Не удалось переименовать документ.');
+      renamedDocument.value = response.data;
+      saveDocument(response.data);
+    } finally {
+      renamingIds.delete(id);
+    }
+  }
+
   watch(
     () => activeSpace.value?.id,
     () => void loadDocuments(),
@@ -138,6 +156,10 @@ export function provideWorkspace() {
     renameSpace,
     selectSpace,
     saveDocument,
+    renameDocument,
+    renamedDocument,
+    renamingIds,
+    savingDocumentId,
   };
   provide(workspaceKey, workspace);
   return workspace;

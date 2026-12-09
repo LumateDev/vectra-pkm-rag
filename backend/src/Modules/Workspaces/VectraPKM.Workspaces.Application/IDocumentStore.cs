@@ -16,6 +16,8 @@ public interface IDocumentStore
     Task AddAsync(Document document, CancellationToken cancellationToken);
     /// <summary>Сохраняет заголовок и содержимое документа.</summary>
     Task SaveAsync(Document document, CancellationToken cancellationToken);
+    /// <summary>Сохраняет только название и дату. Возвращает false, если документ удалён.</summary>
+    Task<bool> SaveTitleAsync(Document document, CancellationToken cancellationToken);
     /// <summary>Находит зарегистрированного пользователя по email или имени.</summary>
     Task<Guid?> FindUserAsync(string login, CancellationToken cancellationToken);
     /// <summary>Предоставляет или обновляет доступ пользователя к корневому документу.</summary>

@@ -71,6 +71,21 @@ public sealed class DocumentsController(DocumentService service) : ControllerBas
             Ok(new ApiResult<DocumentResponse>(ToResponse(access)));
     }
 
+    /// <summary>Меняет название документа при наличии права редактирования.</summary>
+    [HttpPatch("/api/documents/{id:guid}/title", Name = "renameDocument")]
+    [ProducesResponseType<ApiResult<DocumentSummary>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResult<object>>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiResult<object>>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiResult<object>>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResult<DocumentSummary>>> Rename(
+        Guid id, RenameDocumentRequest request, CancellationToken cancellationToken)
+    {
+        if (!User.TryGetUserId(out var userId)) return Challenge();
+        var document = await service.RenameAsync(id, userId, request.Title, cancellationToken);
+        return document is null ? NotFound(new ApiResult<object>(error: "Документ недоступен для редактирования.")) :
+            Ok(new ApiResult<DocumentSummary>(document));
+    }
+
     /// <summary>Приглашает пользователя по email или username с заданным уровнем доступа к ветке.</summary>
     [HttpPost("/api/documents/{id:guid}/members", Name = "inviteDocumentMember")]
     [ProducesResponseType<ApiResult<bool>>(StatusCodes.Status200OK)]

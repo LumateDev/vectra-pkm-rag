@@ -17,15 +17,27 @@
         <q-icon name="description" size="1rem" aria-hidden="true" />
         <span>{{ document.title }}</span>
       </router-link>
-      <q-btn
-        v-if="canEdit"
-        flat
-        dense
-        icon="add"
-        size="0.75rem"
-        :aria-label="`Добавить документ в «${document.title}»`"
-        @click="emit('create-child', document.id)"
-      />
+      <div class="row-actions" :class="{ 'row-actions--open': menuOpen }">
+        <q-btn
+          flat
+          dense
+          icon="more_horiz"
+          size="0.75rem"
+          :aria-label="`Действия с документом «${document.title}»`"
+        >
+          <DocumentActionsMenu v-model="menuOpen" :document="document" @rename="renaming = true" />
+        </q-btn>
+        <q-btn
+          v-if="canEdit"
+          flat
+          dense
+          icon="add"
+          size="0.75rem"
+          :aria-label="`Добавить документ в «${document.title}»`"
+          @click="emit('create-child', document.id)"
+        />
+      </div>
+      <DocumentRenameMenu v-model="renaming" :document="document" />
     </div>
     <ul v-show="expanded" :id="`children-${document.id}`">
       <DocumentTreeItem
@@ -44,6 +56,8 @@
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { DocumentAccessLevel, type DocumentSummary } from '../../api/generated/models';
+import DocumentRenameMenu from './DocumentRenameMenu.vue';
+import DocumentActionsMenu from './DocumentActionsMenu.vue';
 
 const props = defineProps<{
   document: DocumentSummary;
@@ -53,6 +67,8 @@ const props = defineProps<{
 const emit = defineEmits<{ 'create-child': [id: string] }>();
 const route = useRoute();
 const open = ref(false);
+const menuOpen = ref(false);
+const renaming = ref(false);
 const canEdit = computed(
   () =>
     props.document.accessLevel === DocumentAccessLevel.CanEdit ||
@@ -88,6 +104,17 @@ ul {
 .expand {
   color: theme.token('app-muted');
 }
+.row-actions {
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
+}
+.document-row:hover .row-actions,
+.document-row:focus-within .row-actions,
+.row-actions--open {
+  opacity: 1;
+  pointer-events: auto;
+}
 a {
   display: flex;
   flex: 1;
@@ -113,6 +140,10 @@ a {
   }
 }
 @media (pointer: coarse) {
+  .row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
   .document-row {
     min-height: 2.75rem;
   }

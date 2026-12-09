@@ -69,6 +69,11 @@ internal sealed class DocumentStore(WorkspacesDbContext db) : IDocumentStore
             .SetProperty(item => item.Markdown, document.Markdown)
             .SetProperty(item => item.UpdatedAt, document.UpdatedAt), cancellationToken);
 
+    public async Task<bool> SaveTitleAsync(Document document, CancellationToken cancellationToken)
+        => await db.Documents.Where(item => item.Id == document.Id).ExecuteUpdateAsync(setters => setters
+            .SetProperty(item => item.Title, document.Title)
+            .SetProperty(item => item.UpdatedAt, document.UpdatedAt), cancellationToken) == 1;
+
     public Task<Guid?> FindUserAsync(string login, CancellationToken cancellationToken)
     {
         var normalized = login.Trim().Normalize().ToUpperInvariant();

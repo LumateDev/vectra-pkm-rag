@@ -83,4 +83,14 @@ public sealed class Document
         Markdown = markdown;
         UpdatedAt = updatedAt.ToUniversalTime();
     }
+
+    /// <summary>Меняет название документа и время изменения.</summary>
+    /// <param name="title">Непустой заголовок.</param>
+    /// <param name="updatedAt">Время изменения.</param>
+    public void Rename(string title, DateTimeOffset updatedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        Title = title.Trim();
+        UpdatedAt = updatedAt.ToUniversalTime();
+    }
 }
