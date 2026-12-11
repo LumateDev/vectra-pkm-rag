@@ -1,219 +1,103 @@
 <template>
   <section class="document-page" aria-labelledby="document-title">
-    <p v-if="loading" role="status">Загружаем документ…</p>
-    <template v-else-if="loadError">
-      <p role="alert" class="error">{{ loadError }}</p>
-      <q-btn flat no-caps label="Повторить" @click="loadDocument" />
-    </template>
+    <div v-if="loading" class="document-loading" role="status">
+      <q-spinner size="1.5rem" /> Загружаем документ…
+    </div>
+    <div v-else-if="loadError" class="document-error" role="alert">
+      <p>{{ loadError }}</p>
+      <q-btn flat no-caps label="Повторить" @click="load" />
+    </div>
     <template v-else-if="current">
-      <router-link
-        v-if="parentDocument"
-        class="parent-link"
-        :to="{ name: 'document', params: { id: parentDocument.id } }"
-        :aria-label="`К родительскому документу «${parentDocument.title}»`"
-      >
-        <q-icon name="arrow_upward" size="1rem" aria-hidden="true" />
-        <span>{{ parentDocument.title }}</span>
-      </router-link>
       <header class="document-heading">
-        <h1 id="document-title">
-          <button
-            v-if="canEdit"
-            class="document-title-button"
-            :disabled="saving || workspace.renamingIds.has(id)"
-            title="Переименовать документ"
-            @click="renaming = true"
-          >
-            {{ current.details.title }}
-          </button>
-          <template v-else>{{ current.details.title }}</template>
-          <DocumentRenameMenu v-model="renaming" :document="current.details" />
-        </h1>
-        <q-btn
-          v-if="canEdit && !editing"
-          flat
-          no-caps
-          icon="edit"
-          label="Редактировать"
-          @click="editing = true"
+        <DocumentTitle
+          v-model="title"
+          :editable="canEdit"
+          :busy="workspace.renamingIds.has(id)"
+          @focus-content="documentEditor?.focus()"
         />
       </header>
-      <q-form v-if="editing" class="document-form" @submit="save">
-        <q-input
-          v-model="markdown"
-          outlined
-          type="textarea"
-          rows="14"
-          label="Текст документа"
-          :readonly="saving"
-        />
-        <p v-if="saveError" class="error" role="alert">{{ saveError }}</p>
-        <q-btn
-          type="submit"
-          color="primary"
-          no-caps
-          label="Сохранить"
-          :loading="saving"
-          :disable="workspace.renamingIds.has(id)"
-        />
-      </q-form>
-      <p v-else class="document-text">{{ current.markdown || 'Документ пока пуст.' }}</p>
+      <p v-if="!canEdit" class="read-only">Только чтение</p>
+      <div v-if="saveError" class="save-error" role="alert">
+        <q-icon name="error_outline" size="1rem" /><span>{{ saveError }}</span
+        ><q-btn flat dense no-caps label="Повторить" :loading="saving" @click="save" />
+      </div>
+      <DocumentEditor
+        :key="current.details.id"
+        ref="documentEditor"
+        v-model="markdown"
+        :editable="canEdit"
+        @headings="headings = $event"
+      />
       <section v-if="children.length" class="child-documents" aria-label="Вложенные документы">
         <h2>Вложенные документы</h2>
         <router-link
           v-for="child in children"
           :key="child.id"
           :to="{ name: 'document', params: { id: child.id } }"
-          >{{ child.title }}</router-link
-        >
+          ><q-icon name="description" size="1rem" />{{ child.title
+          }}<q-icon name="north_east" size="0.875rem"
+        /></router-link>
       </section>
+      <DocumentOutline :headings="headings" @navigate="documentEditor?.scrollToHeading($event)" />
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
+import { ref, toRef, watch } from 'vue';
 import { useMeta } from 'quasar';
-import { getDocuments } from '../api/generated/endpoints/documents/documents';
-import {
-  DocumentAccessLevel,
-  type DocumentResponse,
-  type DocumentSummary,
-} from '../api/generated/models';
-import { getApiErrorMessage } from '../api/axios-instance';
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
+import { useEventListener } from '@vueuse/core';
 import { useWorkspace } from '../composables/useWorkspace';
-import { useNotify } from '../composables/useNotify';
-import DocumentRenameMenu from '../components/navigation/DocumentRenameMenu.vue';
+import { useDocument } from '../composables/useDocument';
+import DocumentEditor from '../components/document/DocumentEditor.vue';
+import DocumentOutline from '../components/document/DocumentOutline.vue';
+import DocumentTitle from '../components/document/DocumentTitle.vue';
+import type { DocumentHeading } from '../components/document/editor/types';
 
 const props = defineProps<{ id: string }>();
-const api = getDocuments();
 const workspace = useWorkspace();
-const { notifySuccess } = useNotify();
-const current = ref<DocumentResponse>();
-const parentDocument = ref<DocumentSummary>();
-const loading = ref(false);
-const saving = ref(false);
-const editing = ref(false);
-const renaming = ref(false);
-const markdown = ref('');
-const loadError = ref('');
-const saveError = ref('');
-const canEdit = computed(
-  () =>
-    current.value?.details.accessLevel === DocumentAccessLevel.CanEdit ||
-    current.value?.details.accessLevel === DocumentAccessLevel.FullAccess,
-);
-const children = computed(() =>
-  workspace.documents.items.filter((item) => item.parentDocumentId === props.id),
-);
-let request: AbortController | undefined;
-watch(workspace.renamedDocument, (document) => {
-  if (!document) return;
-  if (current.value && document.id === current.value.details.id) current.value.details = document;
-  if (document.id === parentDocument.value?.id) parentDocument.value = document;
-});
-useMeta(() => ({ title: `${current.value?.details.title ?? 'Документ'} · VectraPKM` }));
-
-watchEffect(() => {
-  workspace.documentHeader.document = current.value?.details ?? null;
-  workspace.documentHeader.visibility = current.value?.details.visibility ?? 'Private';
-  workspace.documentHeader.title = current.value?.details.title ?? 'Документ';
-  workspace.documentHeader.status = loading.value
-    ? 'Загрузка…'
-    : loadError.value
-      ? 'Недоступен'
-      : saving.value
-        ? 'Сохранение…'
-        : saveError.value
-          ? 'Не сохранено'
-          : editing.value
-            ? 'Редактирование'
-            : 'Сохранено';
-});
-onBeforeUnmount(() => {
-  request?.abort();
-  if (workspace.savingDocumentId.value === props.id) workspace.savingDocumentId.value = undefined;
-  workspace.documentHeader.title = '';
-  workspace.documentHeader.document = null;
-  workspace.documentHeader.status = '';
-});
-
-async function loadDocument() {
-  request?.abort();
-  const pending = new AbortController();
-  request = pending;
-  current.value = undefined;
-  parentDocument.value = undefined;
-  loading.value = true;
-  loadError.value = '';
-  saveError.value = '';
-  editing.value = false;
-  renaming.value = false;
-  saving.value = false;
-  try {
-    const response = await api.getDocument(props.id, { signal: pending.signal });
-    if (pending.signal.aborted) return;
-    if (response.error || !response.data)
-      throw new Error(response.error || 'Не удалось открыть документ.');
-    current.value = response.data;
-    markdown.value = response.data.markdown;
-    workspace.selectSpace(response.data.details.workspaceId);
-    workspace.saveDocument(response.data.details);
-    if (response.data.details.parentDocumentId)
-      void loadParentDocument(response.data.details.parentDocumentId, pending.signal);
-  } catch (error) {
-    if (!pending.signal.aborted) loadError.value = getApiErrorMessage(error);
-  } finally {
-    if (!pending.signal.aborted) loading.value = false;
-  }
-}
-
-async function loadParentDocument(id: string, signal: AbortSignal) {
-  try {
-    const response = await api.getDocument(id, { signal });
-    if (signal.aborted) return;
-    if (!response.error && response.data) parentDocument.value = response.data.details;
-  } catch {
-    // Недоступный родитель не мешает чтению текущего документа.
-  }
-}
+const {
+  current,
+  title,
+  markdown,
+  loading,
+  saving,
+  loadError,
+  saveError,
+  dirty,
+  canEdit,
+  children,
+  load,
+  save,
+} = useDocument(toRef(props, 'id'));
+const headings = ref<DocumentHeading[]>([]);
+const documentEditor = ref<InstanceType<typeof DocumentEditor>>();
+useMeta(() => ({ title: `${title.value || 'Документ'} · VectraPKM` }));
 watch(
   () => props.id,
-  () => void loadDocument(),
-  { immediate: true },
+  () => {
+    headings.value = [];
+  },
 );
-
-async function save() {
-  if (saving.value || !current.value || !canEdit.value || workspace.renamingIds.has(props.id))
-    return;
-  const signal = request?.signal;
-  if (!signal || signal.aborted) return;
-  saving.value = true;
-  const documentId = props.id;
-  workspace.savingDocumentId.value = documentId;
-  saveError.value = '';
-  try {
-    const response = await api.updateDocument(
-      props.id,
-      { title: current.value.details.title, markdown: markdown.value },
-      { signal },
-    );
-    if (signal?.aborted) return;
-    if (response.error || !response.data)
-      throw new Error(response.error || 'Не удалось сохранить документ.');
-    current.value = response.data;
-    markdown.value = response.data.markdown;
-    workspace.saveDocument(response.data.details);
-    editing.value = false;
-    notifySuccess('Документ сохранён.');
-  } catch (error) {
-    if (!signal?.aborted) saveError.value = getApiErrorMessage(error);
-  } finally {
-    if (workspace.savingDocumentId.value === documentId)
-      workspace.savingDocumentId.value = undefined;
-    if (!signal?.aborted) saving.value = false;
-  }
+async function confirmLeave() {
+  await save();
+  if (dirty.value && !saveError.value) await save();
+  return (
+    !dirty.value || window.confirm('В документе есть несохранённые изменения. Покинуть страницу?')
+  );
 }
+useEventListener(window, 'keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    void save();
+  }
+});
+onBeforeRouteLeave(confirmLeave);
+onBeforeRouteUpdate(confirmLeave);
+useEventListener(window, 'beforeunload', (event) => {
+  if (dirty.value) event.preventDefault();
+});
 </script>
 
 <style scoped lang="scss">
@@ -221,74 +105,70 @@ async function save() {
 .document-page {
   width: min(100%, 47rem);
   min-width: 0;
-  overflow: auto;
+  padding-block: 0.75rem 4rem;
+  padding-inline: 1.5rem;
 }
 .document-heading {
+  margin-bottom: 1.25rem;
+}
+.read-only {
+  color: theme.token('app-muted');
+  font-size: 0.75rem;
+}
+.document-loading {
   display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-}
-
-.parent-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  max-width: 100%;
-  margin-bottom: 1rem;
-  color: theme.token('app-link');
+  gap: 0.75rem;
+  color: theme.token('app-muted');
   font-size: 0.875rem;
-  text-decoration: none;
-
-  span {
-    overflow-wrap: anywhere;
-  }
-
-  &:hover {
-    text-decoration: underline;
-  }
 }
-h1 {
-  margin: 0;
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-h2 {
-  font-size: 1rem;
-}
-.document-title-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: text;
-}
-.document-title-button:focus-visible {
-  outline: 2px solid theme.token('app-link');
-  outline-offset: 0.25rem;
-}
-.document-form {
-  display: grid;
-  gap: 1rem;
-  margin-block: 1.5rem;
-}
-.document-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.65;
-  margin-block: 1.5rem;
-}
-.error {
+.document-error,
+.save-error {
   color: theme.token('app-negative');
+  font-size: 0.875rem;
+}
+.save-error {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 .child-documents {
   display: grid;
+  gap: 0.375rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid theme.token('app-border');
+}
+.child-documents h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: theme.token('app-muted');
+}
+.child-documents a {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
-  margin-block: 2rem;
+  padding: 0.625rem 0.5rem;
+  border-radius: 0.375rem;
+  color: theme.token('app-text');
+  text-decoration: none;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.child-documents a:hover {
+  background: theme.token('app-surface-soft');
+}
+.child-documents a > :last-child {
+  margin-left: auto;
+  color: theme.token('app-muted');
+}
+@media (max-width: 599px) {
+  .document-page {
+    padding: 1rem 0.25rem 4rem;
+  }
+  .document-heading {
+    margin-bottom: 1.5rem;
+  }
 }
 </style>

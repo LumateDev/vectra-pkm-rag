@@ -3,13 +3,27 @@
     <ol>
       <li v-for="(crumb, index) in visibleTrail" :key="crumb?.id ?? 'collapsed'">
         <span v-if="index" class="separator" aria-hidden="true">/</span>
-        <span
-          v-if="crumb?.id === document.id"
-          class="crumb-title current-document"
-          :title="document.title"
-          aria-current="page"
-          >{{ document.title }}</span
-        >
+        <template v-if="crumb?.id === document.id">
+          <button
+            v-if="canEdit"
+            type="button"
+            class="crumb-title current-document current-document-button"
+            :title="document.title"
+            aria-current="page"
+            :disabled="busy"
+            @click="renaming = true"
+          >
+            {{ document.title }}
+          </button>
+          <span
+            v-else
+            class="crumb-title current-document"
+            :title="document.title"
+            aria-current="page"
+            >{{ document.title }}</span
+          >
+          <DocumentRenameMenu v-model="renaming" :document="document" />
+        </template>
         <router-link
           v-else-if="crumb"
           class="crumb-title"
@@ -47,10 +61,30 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { DocumentSummary } from '../../api/generated/models';
+import { computed, ref, watch } from 'vue';
+import { DocumentAccessLevel, type DocumentSummary } from '../../api/generated/models';
+import { useWorkspace } from '../../composables/useWorkspace';
+import DocumentRenameMenu from './DocumentRenameMenu.vue';
 
 const props = defineProps<{ document: DocumentSummary; documents: DocumentSummary[] }>();
+const workspace = useWorkspace();
+const renaming = ref(false);
+const canEdit = computed(
+  () =>
+    props.document.accessLevel === DocumentAccessLevel.CanEdit ||
+    props.document.accessLevel === DocumentAccessLevel.FullAccess,
+);
+const busy = computed(
+  () =>
+    workspace.renamingIds.has(props.document.id) ||
+    workspace.savingDocumentId.value === props.document.id,
+);
+watch(
+  () => props.document.id,
+  () => {
+    renaming.value = false;
+  },
+);
 
 const trail = computed(() => {
   const byId = new Map(props.documents.map((document) => [document.id, document]));
@@ -131,6 +165,14 @@ li {
 
 .current-document {
   max-width: 18rem;
+}
+.current-document-button {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: text;
 }
 
 .collapsed-trail {

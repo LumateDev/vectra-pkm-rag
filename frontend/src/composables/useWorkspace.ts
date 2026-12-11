@@ -23,7 +23,6 @@ export function provideWorkspace() {
   const documentsApi = getDocuments();
   const documentHeader = reactive({
     title: '',
-    status: '',
     visibility: 'Private',
     document: null as DocumentSummary | null,
   });

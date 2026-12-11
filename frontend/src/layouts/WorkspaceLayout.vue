@@ -39,7 +39,7 @@
                 documentHeader.visibility === 'Public' ? 'Общий доступ' : 'Личный доступ'
               "
             />
-            <span role="status">{{ documentHeader.status }}</span>
+            <span>{{ documentHeader.visibility === 'Public' ? 'Общий' : 'Личный' }}</span>
           </span>
         </div>
         <div
@@ -47,6 +47,10 @@
           class="document-actions"
           aria-label="Действия с документом"
         >
+          <DocumentModifiedAt
+            v-if="documentHeader.document"
+            :updated-at="documentHeader.document.updatedAt"
+          />
           <q-btn
             flat
             dense
@@ -110,6 +114,7 @@ import WorkspaceNav from '../components/navigation/WorkspaceNav.vue';
 import DocumentBreadcrumbs from '../components/navigation/DocumentBreadcrumbs.vue';
 import DocumentActionsMenu from '../components/navigation/DocumentActionsMenu.vue';
 import DocumentRenameMenu from '../components/navigation/DocumentRenameMenu.vue';
+import DocumentModifiedAt from '../components/document/DocumentModifiedAt.vue';
 import { provideWorkspace } from '../composables/useWorkspace';
 
 const { documentHeader, activeSpace, documents, loadSpaces } = provideWorkspace();
